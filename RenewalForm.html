@@ -43,6 +43,8 @@
     .welcome-msg p { color: #666; font-size: 14px; line-height: 1.7; }
 
     .section { margin-bottom: 28px; }
+    .id-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 480px) { .id-grid { grid-template-columns: 1fr; } }
     .section-title { color: #333; font-size: 16px; font-weight: 600; margin-bottom: 6px; }
     .section-desc { color: #888; font-size: 13px; line-height: 1.6; margin-bottom: 14px; }
 
@@ -127,6 +129,18 @@
       <div class="welcome-msg">
         <h2 id="welcomeMsg">Welcome back! 🐶</h2>
         <p>Thank you for continuing to be part of our foster family! Please fill out the form below so we can update your information and help us better match foster pets to your home.</p>
+      </div>
+
+      <!-- Q0: Your information (only shown when the link has no personalized row/name/email) -->
+      <div class="section" id="identitySection" style="display:none;">
+        <div class="section-title">Your information</div>
+        <div class="section-desc">Use the same email you gave us on your foster application so we can find your record.</div>
+        <div class="id-grid">
+          <input type="text" id="idFirst" placeholder="First name" autocomplete="given-name">
+          <input type="text" id="idLast" placeholder="Last name" autocomplete="family-name">
+        </div>
+        <input type="email" id="idEmail" placeholder="Email" autocomplete="email" style="margin-top:10px;">
+        <div class="error-msg" id="errIdentity">Please enter your first name, last name and a valid email.</div>
       </div>
 
       <!-- Q1: Foster Type -->
@@ -262,6 +276,15 @@
     var EMAIL = urlParams.get('email') || '';
     var selectedFosterType = '';
 
+    // No personalized link (e.g. opened from the Board Tools hub): ask who they are
+    var NEEDS_IDENTITY = !ROW;
+    if (NEEDS_IDENTITY) {
+      document.getElementById('identitySection').style.display = 'block';
+      document.getElementById('idFirst').value = FIRST_NAME;
+      document.getElementById('idLast').value = LAST_NAME;
+      document.getElementById('idEmail').value = EMAIL;
+    }
+
     // Set welcome message
     if (FIRST_NAME) {
       document.getElementById('welcomeMsg').textContent = 'Welcome back, ' + FIRST_NAME + '! 🐶';
@@ -370,6 +393,13 @@
     // Validate
     function validateForm() {
       var valid = true;
+      if (NEEDS_IDENTITY) {
+        var okId = document.getElementById('idFirst').value.trim() &&
+                   document.getElementById('idLast').value.trim() &&
+                   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(document.getElementById('idEmail').value.trim());
+        document.getElementById('errIdentity').style.display = okId ? 'none' : 'block';
+        if (!okId) valid = false;
+      }
       if (!selectedFosterType) {
         document.getElementById('errFosterType').style.display = 'block';
         valid = false;
@@ -391,9 +421,17 @@
         return;
       }
 
+      if (NEEDS_IDENTITY) {
+        FIRST_NAME = document.getElementById('idFirst').value.trim();
+        LAST_NAME = document.getElementById('idLast').value.trim();
+        EMAIL = document.getElementById('idEmail').value.trim();
+        document.getElementById('successName').textContent = 'Thank You, ' + FIRST_NAME + '!';
+      }
+
       var formData = {
         action: 'renewal',
         row: ROW,
+        lookupBy: NEEDS_IDENTITY ? 'email' : 'row',  // no row: back end should find the foster by email
         firstName: FIRST_NAME,
         lastName: LAST_NAME,
         email: EMAIL,
